@@ -4,7 +4,6 @@ module NPC (
     input [31:0]    	pc4,
     input [15:0]    	imm16,
     input [25:0]    	imm26,
-    input           	zero,
     input [1:0]     	NPC_sel,
     output reg [31:0]	npc
 );
@@ -18,7 +17,7 @@ assign ext16 = {
 
 always @(*) begin
 	case (NPC_sel)
-		`npc_imm16:	npc = pc4 + ({32{zero}} & ext16);
+		`npc_imm16:	npc = pc4 + ext16;
 		`npc_imm26: npc = {
 			pc4[31-: 4],
 			imm26,

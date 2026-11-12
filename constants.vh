@@ -5,15 +5,12 @@
 `define alu_add 5'd0
 `define alu_sub 5'd1
 `define alu_or  5'd2
-`define alu_eq  5'd3
-`define alu_lui 5'd4
-`define alu_sll 5'd5
+`define alu_lui 5'd3
+`define alu_sll 5'd4
 
 // NPC_SELECTION
-`define npc_pc4 	2'd0
-`define npc_imm16	2'd1
-`define npc_imm26	2'd2
-`define npc_reg		2'd3
+`define npc_imm16	2'd0
+`define npc_imm26	2'd1
 
 // DM_MOD
 `define dm_by_word	2'd0

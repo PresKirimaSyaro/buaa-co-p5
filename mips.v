@@ -10,7 +10,9 @@ wire FD_en, FD_clr;
 wire DE_en, DE_clr;
 wire EM_en, EM_clr;
 wire MW_en, MW_clr;
+
 wire PC_en;
+assign PC_en = 1'b1;
 
 // datas @F
 wire [31:0] pc, pc4, pc8, ins;
@@ -59,6 +61,7 @@ wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
 
 // controls @D
 wire EXT_sign;
+wire [1:0] NPC_sel;
 
 // mux @D
 wire [1:0] MRFA3;
@@ -71,20 +74,26 @@ assign mrfa3_res = (
         D_rd
 );
 
+DCtrl DCtrl(
+    .IR(D_IR), .zero(RF_RD1 == RF_RD2),
+    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MRFA3(MRFA3), .MPC(MPC)
+);
+
 // modules @D
 RF RF(
-    .clk(clk), .reset(reset), .this_PC(D_pc8 - 32'd8),
+    .clk(clk), .reset(reset),
     .A1(D_rs), .A2(D_rt), 
-    .RD1(RF_RD1), .RD2(RF_RD2)
-
+    .RD1(RF_RD1), .RD2(RF_RD2),
+    .WE(RF_WE),
     // from W:
-        .A3(W_A3), .WD(mrfwd_res)
+        .this_PC(W_pc8 - 32'd8), .A3(W_A3), .WD(mrfwd_res)
 );
 
 EXT EXT(.imm16(D_imm16), .sign(EXT_sign), .E32(EXT_E32));
 NPC NPC(
     .pc4(D_pc4), .imm16(D_imm16), .imm26(D_imm26),
-    .zero(RF_RD1 == RF_RD2), .npc(NPC_NPC)
+    .NPC_sel(NPC_sel),
+    .npc(NPC_NPC)
 );
 
 // ==================== E LEVEL ====================
@@ -113,6 +122,9 @@ assign E_imm26 = E_IR[0+:26];
 // data @E
 wire [31:0] AO;
 
+// controls @E
+wire [4:0] ALU_Mod;
+
 // mux @E
 wire [1:0] MALUA, MALUB;
 wire [31:0] malua_res, malub_res;
@@ -127,11 +139,13 @@ assign malub_res = (
         E_RD2
 );
 
+ECtrl ECtrl(.IR(E_IR), .ALU_Mod(ALU_Mod), .MALUA(MALUA), .MALUB(MALUB));
+
 // modules @E
 ALU ALU(
     .A(malua_res),
     .B(malub_res),
-    .Mod(), .C(AO)
+    .Mod(ALU_Mod), .C(AO)
 );
 
 
@@ -156,6 +170,12 @@ assign {M_opcode, M_rs, M_rt, M_rd, M_shamt, M_funct} = M_IR;
 assign M_imm16 = M_IR[0+:16];
 assign M_imm26 = M_IR[0+:26];
 
+// controls @M
+wire [1:0] DM_Mod;
+wire DM_WE, DM_sign;
+
+MCtrl MCtrl(.IR(M_IR), .DM_WE(DM_WE), .DM_Mod(DM_Mod), .DM_sign(DM_sign));
+
 // data @M
 wire [31:0] DM_DR;
 
@@ -163,7 +183,7 @@ wire [31:0] DM_DR;
 DM DM(
     .clk(clk), .reset(reset), .this_PC(M_pc8 - 32'd8),
     .Addr(M_AO), .WD(M_RD2), 
-    .WE(), .Mod(), .sign(), 
+    .WE(DM_WE), .Mod(DM_Mod), .sign(DM_sign), 
     .RD(DM_DR)
 );
 
@@ -174,10 +194,13 @@ wire [31:0] W_IR, W_AO, W_A3, W_DR, W_pc8;
 wire [41:0] W_tag;
 MWreg MWreg(
     .clk(clk), .reset(reset), .en(MW_en), .clr(MW_clr),
-    .M_IR(M_IR), .M_AO(M_AO), .M_A3(M_A3), .M_DR(DM_DR), M_pc8(M_pc8),
+    .M_IR(M_IR), .M_AO(M_AO), .M_A3(M_A3), .M_DR(DM_DR), .M_pc8(M_pc8),
     .M_tag(),
-    .W_IR(W_IR), .W_AO(W_AO), W_A3(W_A3), .W_DR(W_DR), .W_pc8(W_pc8), .W_tag(W_tag)
+    .W_IR(W_IR), .W_AO(W_AO), .W_A3(W_A3), .W_DR(W_DR), .W_pc8(W_pc8), .W_tag(W_tag)
 );
+
+// controls @W
+wire RF_WE;
 
 // mux @W
 wire [1:0] MRFWD;
@@ -189,5 +212,7 @@ assign mrfwd_res = (
         W_DR :
         W_AO
 );
+
+WCtrl WCtrl(.IR(W_IR), .RF_WE(RF_WE), .MRFWD(MRFWD));
 
 endmodule
