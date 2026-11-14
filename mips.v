@@ -85,7 +85,22 @@ wire EM_en, EM_clr;
 wire MW_en, MW_clr;
 
 wire PC_en;
-assign PC_en = 1'b1;
+wire stall;
+
+STALL STALL(
+    .IR(D_IR), .E_promise(E_promise), .M_promise(M_promise), .W_promise(W_promise),
+    .stall(stall)
+);
+
+assign {
+    FD_en, DE_en, EM_en, MW_en, 
+    FD_clr, DE_clr, EM_clr, MW_clr, 
+    PC_en
+} = {
+    ~stall, 1'b1, 1'b1, 1'b1,
+    1'b0, stall, 1'b0, 1'b0,
+    ~stall
+};
 
 // datas @F
 wire [31:0] pc, pc4, pc8, ins;
