@@ -158,9 +158,6 @@ wire [31:0] fwM_RD2;
 wire [31:0] W_IR, W_AO, W_DR, W_pc8;
 wire [`PRMS_LEN - 1:0] W_promise;
 
-// controls @W
-wire RF_WE;
-
 
 // ==================== END SIGNALS ====================
 // =====================================================
@@ -224,8 +221,8 @@ RF RF(
     .clk(clk), .reset(reset),
     .A1(D_rs), .A2(D_rt), 
     .RD1(RF_RD1), .RD2(RF_RD2),
-    .WE(RF_WE),
     // from W:
+        .WE(W_promise[37+:5] != 0),
         .this_PC(W_pc8 - 32'd8), 
         .A3(W_promise[37+:5]),
         .WD(W_promise[0+:32])
@@ -314,7 +311,5 @@ MWreg MWreg(
     .M_promise(M_promise),
     .W_IR(W_IR), .W_AO(W_AO), .W_DR(W_DR), .W_pc8(W_pc8), .W_promise(W_promise)
 );
-
-WCtrl WCtrl(.IR(W_IR), .RF_WE(RF_WE));
 
 endmodule
