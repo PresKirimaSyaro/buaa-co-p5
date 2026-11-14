@@ -12,17 +12,18 @@ module STALL (
 
 function check(input [4:0] r, input [4:0] t, input [3*`PRMS_LEN - 1:0] promises);
 reg d1, d2, d3;
-reg [4:0] tar1, tar2, tar3, lag1, lag2, lag3;
+reg [4:0] lag1, lag2, lag3;
+reg [31:0] tar1, tar2, tar3;
 reg [`PRMS_LEN - 1:0] ep, mp, wp;
 begin
     {ep, mp, wp} = promises;
-    {tar1, lag1} = ep[32+:10];
-    {tar2, lag2} = mp[32+:10];
-    {tar3, lag3} = wp[32+:10];
+    {lag1, tar1} = ep[32+:37];
+    {lag2, tar2} = mp[32+:37];
+    {lag3, tar3} = wp[32+:37];
 
-    d1 = r != 0 && tar1 == r;
-    d2 = r != 0 && tar2 == r && &{tar1 != r};
-    d3 = r != 0 && tar3 == r && &{tar1 != r, tar2 != r};
+    d1 = r != 0 && tar1[r];
+    d2 = r != 0 && tar2[r] && &{~tar1[r]};
+    d3 = r != 0 && tar3[r] && &{~tar1[r], ~tar2[r]};
     
     check = |{
         d1 && lag1 > t,

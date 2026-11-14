@@ -29,7 +29,7 @@ always @(posedge clk) begin
         M_RD2 <= 32'h0000_0000;
         M_AO <= 32'h0000_0000;
         M_pc8 <= 32'h0000_0000;
-        M_promise <= 42'd0;
+        M_promise <= `PRMS_LEN'd0;
     end
     else begin
         if (en) begin
@@ -39,8 +39,8 @@ always @(posedge clk) begin
             M_pc8 <= E_pc8;
             M_promise <= (
                 |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll} ?
-                    {target5, 5'd0, E_AO} :
-                    {target5, |lag5 ? lag5-5'd1 : lag5, val32}
+                    {5'd0, target32, E_AO} :
+                    {|lag5 ? lag5-5'd1 : lag5, target32, val32}                
             );
         end
     end

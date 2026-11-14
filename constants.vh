@@ -2,7 +2,7 @@
 `define constants_vh
 
 // DATA promise
-`define PRMS_LEN 42
+`define PRMS_LEN 69
 
 // ALU_MOD
 `define alu_add 5'd0

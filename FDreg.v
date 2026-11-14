@@ -23,7 +23,7 @@ always @(posedge clk) begin
         D_IR <= 32'h0000_0000;
         D_pc4 <= 32'h0000_0000;
         D_pc8 <= 32'h0000_0000;
-        D_promise <= 42'h0;
+        D_promise <= `PRMS_LEN'd0;
     end
     else begin
         if (en) begin

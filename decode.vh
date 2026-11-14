@@ -21,8 +21,8 @@
     assign ins_sll = (~|opcode) && (funct == `funct_sll);
 
 `define DECODE_PROMISE(PRMS)            \
-    wire [4:0] target5, lag5;           \
-    wire [31:0] val32;                  \
-    assign {target5, lag5, val32} = PRMS[0+:42];
+    wire [4:0] lag5;           \
+    wire [31:0] target32, val32;                  \
+    assign {lag5, target32, val32} = PRMS[0+:69];
 
 `endif

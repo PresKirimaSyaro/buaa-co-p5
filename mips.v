@@ -18,7 +18,8 @@ reg [4:0] rs, rt, rd, shamt;
 reg [15:0] imm16;
 reg [25:0] imm26;
 reg ins_add, ins_sub, ins_ori, ins_lw, ins_sw, ins_beq, ins_lui, ins_jal, ins_jr, ins_sll;
-reg [4:0] lag, target;
+reg [4:0] lag;
+reg [31:0] target;
 begin
     {opcode, rs, rt, rd, shamt, funct} = IR;
     imm16 = IR[0+: 16];
@@ -37,13 +38,13 @@ begin
 
     target = (
         |{ins_add, ins_sub, ins_sll}    ? 
-            rd :
+            32'b1 << rd :
         |{ins_ori, ins_lw, ins_lui}     ? 
-            rt :
+            32'b1 << rt :
         |{ins_jal}  ? 
-            5'd31 :
+            32'b1 << 5'd31 :
         // default
-            5'd0 // regard as not writing
+            32'd0 // regard as not writing
     );
     lag = (
         |{ins_jal}  ? 
@@ -56,22 +57,34 @@ begin
             5'd0
     );
 
-    issue_promise = {target, lag, 32'd0};
+    issue_promise = {lag, target, 32'd0};
 end
 endfunction
 
 function [36:0] update(input [36:0] origin, input [`PRMS_LEN - 1:0] promise);
-reg [4:0] target, lag;
-reg [31:0] val;
+reg [4:0] obj, lag;
+reg [31:0] target, val;
 begin
-    {target, lag, val} = promise[0+: 42];
-    // target == 5'd0 : promise no writing
+    {lag, target, val} = promise[0+:69];
+    // target == 32'd0 : promise no writing
+    obj = origin[0+:5];
     update = (
         lag == 5'd0                 // data promise is ready
-        && target != 5'd0           // promise is valid
-        && origin[0+:5] == target ?
-            {val, target} : origin
+        && obj != 5'd0           // promise is valid
+        && target[obj] ?
+            {val, obj} : origin
     );
+end
+endfunction
+
+function [4:0] get_bit(input [31:0] x);
+integer i;
+reg [4:0] res;
+begin
+    res = 5'd0;
+    for (i = 1; i < 32; i = i + 1)
+        if (x[i]) res = i[0+:5];
+    get_bit = res;
 end
 endfunction
 
@@ -222,9 +235,9 @@ RF RF(
     .A1(D_rs), .A2(D_rt), 
     .RD1(RF_RD1), .RD2(RF_RD2),
     // from W:
-        .WE(W_promise[37+:5] != 0),
+        .WE(|W_promise[32+:32]),
         .this_PC(W_pc8 - 32'd8), 
-        .A3(W_promise[37+:5]),
+        .A3(get_bit(W_promise[32+:32])),
         .WD(W_promise[0+:32])
 );
 
