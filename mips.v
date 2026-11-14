@@ -1,4 +1,5 @@
 `include "constants.vh"
+`include "decode.vh"
 
 module mips (
     input clk,
@@ -78,6 +79,9 @@ endfunction
 // ==================== END FUNCTIONS ====================
 // =======================================================
 
+// ==================== SIGNALS ====================
+// =================================================
+
 // Control signals for pipeline regs and PC
 wire FD_en, FD_clr;
 wire DE_en, DE_clr;
@@ -86,6 +90,84 @@ wire MW_en, MW_clr;
 
 wire PC_en;
 wire stall;
+
+// datas @F
+wire [31:0] pc, pc4, pc8, ins;
+
+// mux @F
+wire [1:0] MPC;
+wire [31:0] mpc_res;
+
+// pipeline @D
+wire [31:0] D_IR, D_pc4, D_pc8;
+wire [`PRMS_LEN - 1:0] D_promise;
+
+// split IR@D
+wire [5:0] D_opcode, D_funct;
+wire [4:0] D_rs, D_rt, D_rd, D_shamt;
+wire [15:0] D_imm16;
+wire [25:0] D_imm26;
+
+// data @D
+wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
+wire [31:0] fwD_RD1, fwD_RD2;
+
+// controls @D
+wire EXT_sign;
+wire [1:0] NPC_sel;
+
+// pipeline @E
+wire [31:0] E_IR, E_E32, E_RD1, E_RD2, E_pc8;
+wire [`PRMS_LEN - 1:0] E_promise;
+
+// split IR@E
+wire [5:0] E_opcode, E_funct;
+wire [4:0] E_rs, E_rt, E_rd, E_shamt;
+wire [15:0] E_imm16;
+wire [25:0] E_imm26;
+
+// data @E
+wire [31:0] AO;
+wire [31:0] fwE_RD1, fwE_RD2;
+
+// controls @E
+wire [4:0] ALU_Mod;
+
+// mux @E
+wire [1:0] MALUA, MALUB;
+wire [31:0] malua_res, malub_res;
+
+// pipeline@M
+wire [31:0] M_IR, M_RD2, M_AO, M_pc8;
+wire [`PRMS_LEN - 1:0] M_promise;
+
+// split IR@M
+wire [5:0] M_opcode, M_funct;
+wire [4:0] M_rs, M_rt, M_rd, M_shamt;
+wire [15:0] M_imm16;
+wire [25:0] M_imm26;
+
+// controls @M
+wire [1:0] DM_Mod;
+wire DM_WE, DM_sign;
+
+// data @M
+wire [31:0] DM_DR;
+wire [31:0] fwM_RD2;
+
+// pipeline@W
+wire [31:0] W_IR, W_AO, W_DR, W_pc8;
+wire [`PRMS_LEN - 1:0] W_promise;
+
+// controls @W
+wire RF_WE;
+
+// mux @W
+wire [1:0] MRFWD;
+wire [31:0] mrfwd_res;
+
+// ==================== END SIGNALS ====================
+// =====================================================
 
 STALL STALL(
     .IR(D_IR), .E_promise(E_promise), .M_promise(M_promise), .W_promise(W_promise),
@@ -102,14 +184,9 @@ assign {
     ~stall
 };
 
-// datas @F
-wire [31:0] pc, pc4, pc8, ins;
 assign pc4 = pc + 32'd4;
 assign pc8 = pc + 32'd8;
 
-// mux @F
-wire [1:0] MPC;
-wire [31:0] mpc_res;
 assign mpc_res = (
     MPC == 2 ? 
         fwD_RD1 :
@@ -125,9 +202,6 @@ IM mdl_IM(.pc(pc), .instr(ins));
 
 // ==================== D LEVEL ====================
 
-// pipeline
-wire [31:0] D_IR, D_pc4, D_pc8;
-wire [`PRMS_LEN - 1:0] D_promise;
 FDreg FDreg(
     .clk(clk), .reset(reset), .en(FD_en), .clr(FD_clr),
     .F_IR(ins), .F_pc4(pc4), .F_pc8(pc8), 
@@ -135,42 +209,18 @@ FDreg FDreg(
     .D_IR(D_IR), .D_pc4(D_pc4), .D_pc8(D_pc8), .D_promise(D_promise)
 );
 
-// split IR
-wire [5:0] D_opcode, D_funct;
-wire [4:0] D_rs, D_rt, D_rd, D_shamt;
-wire [15:0] D_imm16;
-wire [25:0] D_imm26;
 assign {D_opcode, D_rs, D_rt, D_rd, D_shamt, D_funct} = D_IR;
 assign D_imm16 = D_IR[0+:16];
 assign D_imm26 = D_IR[0+:26];
 
-// data @D
-wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
-wire [31:0] fwD_RD1, fwD_RD2;
 assign fwD_RD1 = 
     update(update(update({RF_RD1, D_rs}, W_promise), M_promise), E_promise) >> 5;
 assign fwD_RD2 = 
     update(update(update({RF_RD2, D_rt}, W_promise), M_promise), E_promise) >> 5;
 
-
-// controls @D
-wire EXT_sign;
-wire [1:0] NPC_sel;
-
-// mux @D
-wire [1:0] MRFA3;
-wire [31:0] mrfa3_res;
-assign mrfa3_res = (
-    MRFA3 == 2 ? 
-        32'd31 :
-    MRFA3 == 1 ?
-        D_rt :
-        D_rd
-);
-
 DCtrl DCtrl(
     .IR(D_IR), .zero(fwD_RD1 == fwD_RD2),
-    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MRFA3(MRFA3), .MPC(MPC)
+    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MPC(MPC)
 );
 
 // modules @D
@@ -180,7 +230,9 @@ RF RF(
     .RD1(RF_RD1), .RD2(RF_RD2),
     .WE(RF_WE),
     // from W:
-        .this_PC(W_pc8 - 32'd8), .A3(W_A3), .WD(mrfwd_res)
+        .this_PC(W_pc8 - 32'd8), 
+        .A3(W_promise[5+:5]),
+        .WD(W_promise[10+:32])
 );
 
 EXT EXT(.imm16(D_imm16), .sign(EXT_sign), .E32(EXT_E32));
@@ -192,41 +244,24 @@ NPC NPC(
 
 // ==================== E LEVEL ====================
 
-// pipeline
-wire [31:0] E_IR, E_E32, E_RD1, E_RD2, E_A3, E_pc8;
-wire [`PRMS_LEN - 1:0] E_promise;
 DEreg DEreg(
     .clk(clk), .reset(reset), .en(DE_en), .clr(DE_clr),
     .D_IR(D_IR), .D_E32(EXT_E32), .D_RD1(fwD_RD1), .D_RD2(fwD_RD2), 
-    .D_A3(mrfa3_res), .D_pc8(D_pc8), 
+    .D_pc8(D_pc8), 
     .D_promise(D_promise),
     .E_IR(E_IR), .E_E32(E_E32), .E_RD1(E_RD1), .E_RD2(E_RD2), 
-    .E_A3(E_A3), .E_pc8(E_pc8), .E_promise(E_promise)
+    .E_pc8(E_pc8), .E_promise(E_promise)
 );
 
-// split IR
-wire [5:0] E_opcode, E_funct;
-wire [4:0] E_rs, E_rt, E_rd, E_shamt;
-wire [15:0] E_imm16;
-wire [25:0] E_imm26;
 assign {E_opcode, E_rs, E_rt, E_rd, E_shamt, E_funct} = E_IR;
 assign E_imm16 = E_IR[0+:16];
 assign E_imm26 = E_IR[0+:26];
 
-// data @E
-wire [31:0] AO;
-wire [31:0] fwE_RD1, fwE_RD2;
 assign fwE_RD1 = 
     update(update({E_RD1, E_rs}, W_promise), M_promise) >> 5;
 assign fwE_RD2 = 
     update(update({E_RD2, E_rt}, W_promise), M_promise) >> 5;
 
-// controls @E
-wire [4:0] ALU_Mod;
-
-// mux @E
-wire [1:0] MALUA, MALUB;
-wire [31:0] malua_res, malub_res;
 assign malua_res = (
     MALUA == 1 ?
         {{27{1'b0}}, E_shamt} :
@@ -250,34 +285,19 @@ ALU ALU(
 
 // ==================== M LEVEL ====================
 
-// pipeline
-wire [31:0] M_IR, M_RD2, M_AO, M_A3, M_pc8;
-wire [`PRMS_LEN - 1:0] M_promise;
 EMreg EMreg(
     .clk(clk), .reset(reset), .en(EM_en), .clr(EM_clr),
-    .E_IR(E_IR), .E_RD2(fwE_RD2), .E_AO(AO), .E_A3(E_A3), .E_pc8(E_pc8),
+    .E_IR(E_IR), .E_RD2(fwE_RD2), .E_AO(AO), .E_pc8(E_pc8),
     .E_promise(E_promise),
-    .M_IR(M_IR), .M_RD2(M_RD2), .M_AO(M_AO), .M_A3(M_A3), .M_pc8(M_pc8), .M_promise(M_promise)
+    .M_IR(M_IR), .M_RD2(M_RD2), .M_AO(M_AO), .M_pc8(M_pc8), .M_promise(M_promise)
 );
 
-// split IR
-wire [5:0] M_opcode, M_funct;
-wire [4:0] M_rs, M_rt, M_rd, M_shamt;
-wire [15:0] M_imm16;
-wire [25:0] M_imm26;
 assign {M_opcode, M_rs, M_rt, M_rd, M_shamt, M_funct} = M_IR;
 assign M_imm16 = M_IR[0+:16];
 assign M_imm26 = M_IR[0+:26];
 
-// controls @M
-wire [1:0] DM_Mod;
-wire DM_WE, DM_sign;
-
 MCtrl MCtrl(.IR(M_IR), .DM_WE(DM_WE), .DM_Mod(DM_Mod), .DM_sign(DM_sign));
 
-// data @M
-wire [31:0] DM_DR;
-wire [31:0] fwM_RD2;
 assign fwM_RD2 =
     update({M_RD2, M_rt}, W_promise) >> 5;
 
@@ -291,22 +311,14 @@ DM DM(
 
 // ==================== W LEVEL ====================
 
-// pipeline
-wire [31:0] W_IR, W_AO, W_A3, W_DR, W_pc8;
-wire [`PRMS_LEN - 1:0] W_promise;
+
 MWreg MWreg(
     .clk(clk), .reset(reset), .en(MW_en), .clr(MW_clr),
-    .M_IR(M_IR), .M_AO(M_AO), .M_A3(M_A3), .M_DR(DM_DR), .M_pc8(M_pc8),
+    .M_IR(M_IR), .M_AO(M_AO), .M_DR(DM_DR), .M_pc8(M_pc8),
     .M_promise(M_promise),
-    .W_IR(W_IR), .W_AO(W_AO), .W_A3(W_A3), .W_DR(W_DR), .W_pc8(W_pc8), .W_promise(W_promise)
+    .W_IR(W_IR), .W_AO(W_AO), .W_DR(W_DR), .W_pc8(W_pc8), .W_promise(W_promise)
 );
 
-// controls @W
-wire RF_WE;
-
-// mux @W
-wire [1:0] MRFWD;
-wire [31:0] mrfwd_res;
 assign mrfwd_res = (
     MRFWD == 2 ? 
         W_pc8 :

@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module RF (
     input [4:0]     A1,
     input [4:0]     A2,

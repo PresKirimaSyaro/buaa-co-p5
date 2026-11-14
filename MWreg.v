@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module MWreg (
     input clk,
     input reset,

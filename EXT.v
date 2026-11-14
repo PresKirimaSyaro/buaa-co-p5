@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module EXT (
     input [15:0]    imm16,
     input           sign,

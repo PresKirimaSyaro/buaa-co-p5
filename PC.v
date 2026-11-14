@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module PC (
 	input [31:0] 	    npc,
 	output reg [31:0]	pc,

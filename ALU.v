@@ -1,4 +1,5 @@
 `include "constants.vh"
+`include "decode.vh"
 
 module ALU (
 	input [31:0]	A,

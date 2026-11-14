@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module STALL (
     input [31:0] IR,
     input [`PRMS_LEN - 1:0] E_promise,

@@ -7,8 +7,6 @@ module DCtrl (
 
     output          EXT_sign,
     output [1:0]    NPC_sel,
-    
-    output [1:0]    MRFA3,
     output [1:0]    MPC
 );
 
@@ -18,11 +16,6 @@ assign EXT_sign = |{ins_lw, ins_sw};
 assign NPC_sel = (
     |{ins_beq} ? `npc_imm16 :
     `npc_imm26
-);
-assign MRFA3 = (
-    |{ins_jal} ? 2:
-    |{ins_ori, ins_lw, ins_lui} ? 1:
-    0
 );
 assign MPC = (
     |{ins_jr} ? 2:

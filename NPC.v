@@ -1,4 +1,5 @@
 `include "constants.vh"
+`include "decode.vh"
 
 module NPC (
     input [31:0]    	pc4,

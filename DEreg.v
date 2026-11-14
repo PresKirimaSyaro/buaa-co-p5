@@ -1,3 +1,6 @@
+`include "constants.vh"
+`include "decode.vh"
+
 module DEreg (
     input clk,
     input reset,

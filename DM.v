@@ -1,4 +1,5 @@
 `include "constants.vh"
+`include "decode.vh"
 
 module DM (
 	input [31:0]		Addr,
