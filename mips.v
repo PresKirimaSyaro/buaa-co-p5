@@ -12,7 +12,7 @@ module mips (
 // issue the promise
 function [`PRMS_LEN - 1:0] issue_promise(input [31:0] IR);
 // promise: 
-//      0... || val(32) || target(5) || lag(5)
+//      target(5) || lag(5) || val(32)
 reg [5:0] opcode, funct;
 reg [4:0] rs, rt, rd, shamt;
 reg [15:0] imm16;
@@ -56,8 +56,7 @@ begin
             5'd0
     );
 
-    // 0... at higher bit
-    issue_promise = {target, lag};
+    issue_promise = {target, lag, 32'd0};
 end
 endfunction
 
@@ -65,7 +64,7 @@ function [36:0] update(input [36:0] origin, input [`PRMS_LEN - 1:0] promise);
 reg [4:0] target, lag;
 reg [31:0] val;
 begin
-    {val, target, lag} = promise[0+: 42];
+    {target, lag, val} = promise[0+: 42];
     // target == 5'd0 : promise no writing
     update = (
         lag == 5'd0                 // data promise is ready
@@ -162,9 +161,6 @@ wire [`PRMS_LEN - 1:0] W_promise;
 // controls @W
 wire RF_WE;
 
-// mux @W
-wire [1:0] MRFWD;
-wire [31:0] mrfwd_res;
 
 // ==================== END SIGNALS ====================
 // =====================================================
@@ -231,8 +227,8 @@ RF RF(
     .WE(RF_WE),
     // from W:
         .this_PC(W_pc8 - 32'd8), 
-        .A3(W_promise[5+:5]),
-        .WD(W_promise[10+:32])
+        .A3(W_promise[37+:5]),
+        .WD(W_promise[0+:32])
 );
 
 EXT EXT(.imm16(D_imm16), .sign(EXT_sign), .E32(EXT_E32));
@@ -319,14 +315,6 @@ MWreg MWreg(
     .W_IR(W_IR), .W_AO(W_AO), .W_DR(W_DR), .W_pc8(W_pc8), .W_promise(W_promise)
 );
 
-assign mrfwd_res = (
-    MRFWD == 2 ? 
-        W_pc8 :
-    MRFWD == 1 ? 
-        W_DR :
-        W_AO
-);
-
-WCtrl WCtrl(.IR(W_IR), .RF_WE(RF_WE), .MRFWD(MRFWD));
+WCtrl WCtrl(.IR(W_IR), .RF_WE(RF_WE));
 
 endmodule

@@ -23,6 +23,6 @@
 `define DECODE_PROMISE(PRMS)            \
     wire [4:0] target5, lag5;           \
     wire [31:0] val32;                  \
-    assign {val32, target5, lag5} = PRMS[0+:42];
+    assign {target5, lag5, val32} = PRMS[0+:42];
 
 `endif

@@ -15,7 +15,7 @@ module DM (
 	input [31:0]	this_PC
 );
 
-reg [31:0] mem[0:3072];
+reg [31:0] mem[0:3071];
 
 wire [11:0] word_addr;
 wire [1:0] 	byte_code;

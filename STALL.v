@@ -16,9 +16,9 @@ reg [4:0] tar1, tar2, tar3, lag1, lag2, lag3;
 reg [`PRMS_LEN - 1:0] ep, mp, wp;
 begin
     {ep, mp, wp} = promises;
-    {tar1, lag1} = ep[0+:10];
-    {tar2, lag2} = mp[0+:10];
-    {tar3, lag3} = wp[0+:10];
+    {tar1, lag1} = ep[32+:10];
+    {tar2, lag2} = mp[32+:10];
+    {tar3, lag3} = wp[32+:10];
 
     d1 = r != 0 && tar1 == r;
     d2 = r != 0 && tar2 == r && &{tar1 != r};
