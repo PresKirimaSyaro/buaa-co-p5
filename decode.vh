@@ -1,0 +1,28 @@
+`ifndef DECODE_VH
+`define DECODE_VH
+
+`define DECODE_INSTRUCTIONS(IR)                                    \
+    wire [5:0] opcode, funct;                                      \
+    assign opcode = IR[31-:6];                                     \
+    assign funct  = IR[0+:6];                                      \
+                                                                    \
+    wire ins_add, ins_sub, ins_ori, ins_lw, ins_sw;                 \
+    wire ins_beq, ins_lui, ins_jal, ins_jr, ins_sll;                \
+                                                                    \
+    assign ins_add = (~|opcode) && (funct == `funct_add);           \
+    assign ins_sub = (~|opcode) && (funct == `funct_sub);           \
+    assign ins_ori = opcode == `opcode_ori;                         \
+    assign ins_lw  = opcode == `opcode_lw;                          \
+    assign ins_sw  = opcode == `opcode_sw;                          \
+    assign ins_beq = opcode == `opcode_beq;                         \
+    assign ins_lui = opcode == `opcode_lui;                         \
+    assign ins_jal = opcode == `opcode_jal;                         \
+    assign ins_jr  = (~|opcode) && (funct == `funct_jr);            \
+    assign ins_sll = (~|opcode) && (funct == `funct_sll);
+
+`define DECODE_PROMISE(PRMS)            \
+    wire [4:0] target5, lag5;           \
+    wire [31:0] val32;                  \
+    assign {val32, target5, lag5} = PRMS[0+:42];
+
+`endif

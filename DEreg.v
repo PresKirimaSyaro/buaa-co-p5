@@ -10,7 +10,7 @@ module DEreg (
     input [31:0]    D_RD2,
     input [31:0]    D_A3,
     input [31:0]    D_pc8,
-    input [41:0]    D_tag,
+    input [`PRMS_LEN - 1:0]    D_promise,
 
     output reg [31:0]    E_IR,
     output reg [31:0]    E_E32,
@@ -18,8 +18,11 @@ module DEreg (
     output reg [31:0]    E_RD2,
     output reg [31:0]    E_A3,
     output reg [31:0]    E_pc8,
-    output reg [41:0]    E_tag
+    output reg [`PRMS_LEN - 1:0]    E_promise
 );
+
+`DECODE_INSTRUCTIONS(D_IR)
+`DECODE_PROMISE(D_promise)
 
 always @(posedge clk) begin
     if (reset | clr) begin
@@ -29,7 +32,7 @@ always @(posedge clk) begin
         E_RD2 <= 32'h0000_0000;
         E_A3 <= 32'h0000_0000;
         E_pc8 <= 32'h0000_0000;
-        E_tag <= 42'd0;
+        E_promise <= 42'd0;
     end
     else begin
         if (en) begin
@@ -39,7 +42,11 @@ always @(posedge clk) begin
             E_RD2 <= D_RD2;
             E_A3 <= D_A3;
             E_pc8 <= D_pc8;
-            E_tag <= D_tag;
+            E_promise <= (
+                |{ins_jal} ? 
+                    {D_pc8, target5, 5'd0} :
+                    {val32, target5, |lag5 ? lag5-5'd1: lag5}
+            );
         end
     end
 end

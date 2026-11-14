@@ -5,6 +5,79 @@ module mips (
     input reset
 );
 
+// ==================== FUNCTIONS ====================
+// ===================================================
+
+// issue the promise
+function [`PRMS_LEN - 1:0] issue_promise(input [31:0] IR);
+// promise: 
+//      0... || val(32) || target(5) || lag(5)
+reg [5:0] opcode, funct;
+reg [4:0] rs, rt, rd, shamt;
+reg [15:0] imm16;
+reg [25:0] imm26;
+reg ins_add, ins_sub, ins_ori, ins_lw, ins_sw, ins_beq, ins_lui, ins_jal, ins_jr, ins_sll;
+reg [4:0] lag, target;
+begin
+    {opcode, rs, rt, rd, shamt, funct} = IR;
+    imm16 = IR[0+: 16];
+    imm26 = IR[0+: 26];
+
+    ins_add = (~|opcode) && funct == `funct_add;
+    ins_sub = (~|opcode) && funct == `funct_sub;
+    ins_ori = opcode == `opcode_ori;
+    ins_lw	= opcode == `opcode_lw;
+    ins_sw	= opcode == `opcode_sw;
+    ins_beq	= opcode == `opcode_beq;
+    ins_lui	= opcode == `opcode_lui;
+    ins_jal	= opcode == `opcode_jal;
+    ins_jr	= (~|opcode) && funct == `funct_jr;
+    ins_sll	= (~|opcode) && funct == `funct_sll;
+
+    target = (
+        |{ins_add, ins_sub, ins_sll}    ? 
+            rd :
+        |{ins_ori, ins_lw, ins_lui}     ? 
+            rt :
+        |{ins_jal}  ? 
+            5'd31 :
+        // default
+            5'd0 // regard as not writing
+    );
+    lag = (
+        |{ins_jal}  ? 
+            5'd1 :
+        |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll} ? 
+            5'd2 :
+        |{ins_lw} ?
+            5'd3 :
+        // default
+            5'd0
+    );
+
+    // 0... at higher bit
+    issue_promise = {target, lag};
+end
+endfunction
+
+function [36:0] update(input [36:0] origin, input [`PRMS_LEN - 1:0] promise);
+reg [4:0] target, lag;
+reg [31:0] val;
+begin
+    {val, target, lag} = promise[0+: 42];
+    // target == 5'd0 : promise no writing
+    update = (
+        lag == 5'd0                 // data promise is ready
+        && target != 5'd0           // promise is valid
+        && origin[0+:5] == target ?
+            {val, target} : origin
+    );
+end
+endfunction
+
+// ==================== END FUNCTIONS ====================
+// =======================================================
+
 // Control signals for pipeline regs and PC
 wire FD_en, FD_clr;
 wire DE_en, DE_clr;
@@ -24,7 +97,7 @@ wire [1:0] MPC;
 wire [31:0] mpc_res;
 assign mpc_res = (
     MPC == 2 ? 
-        RF_RD1 :
+        fwD_RD1 :
     MPC == 1 ? 
         NPC_NPC :
         pc4
@@ -39,12 +112,12 @@ IM mdl_IM(.pc(pc), .instr(ins));
 
 // pipeline
 wire [31:0] D_IR, D_pc4, D_pc8;
-wire [41:0] D_tag;
+wire [`PRMS_LEN - 1:0] D_promise;
 FDreg FDreg(
     .clk(clk), .reset(reset), .en(FD_en), .clr(FD_clr),
     .F_IR(ins), .F_pc4(pc4), .F_pc8(pc8), 
-    .F_tag(),
-    .D_IR(D_IR), .D_pc4(D_pc4), .D_pc8(D_pc8), .D_tag(D_tag)
+    .F_promise(issue_promise(ins)),
+    .D_IR(D_IR), .D_pc4(D_pc4), .D_pc8(D_pc8), .D_promise(D_promise)
 );
 
 // split IR
@@ -58,6 +131,12 @@ assign D_imm26 = D_IR[0+:26];
 
 // data @D
 wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
+wire [31:0] fwD_RD1, fwD_RD2;
+assign fwD_RD1 = 
+    update(update(update({RF_RD1, D_rs}, W_promise), M_promise), E_promise) >> 5;
+assign fwD_RD2 = 
+    update(update(update({RF_RD2, D_rt}, W_promise), M_promise), E_promise) >> 5;
+
 
 // controls @D
 wire EXT_sign;
@@ -75,7 +154,7 @@ assign mrfa3_res = (
 );
 
 DCtrl DCtrl(
-    .IR(D_IR), .zero(RF_RD1 == RF_RD2),
+    .IR(D_IR), .zero(fwD_RD1 == fwD_RD2),
     .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MRFA3(MRFA3), .MPC(MPC)
 );
 
@@ -100,14 +179,14 @@ NPC NPC(
 
 // pipeline
 wire [31:0] E_IR, E_E32, E_RD1, E_RD2, E_A3, E_pc8;
-wire [41:0] E_tag;
+wire [`PRMS_LEN - 1:0] E_promise;
 DEreg DEreg(
     .clk(clk), .reset(reset), .en(DE_en), .clr(DE_clr),
-    .D_IR(D_IR), .D_E32(EXT_E32), .D_RD1(RF_RD1), .D_RD2(RF_RD2), 
+    .D_IR(D_IR), .D_E32(EXT_E32), .D_RD1(fwD_RD1), .D_RD2(fwD_RD2), 
     .D_A3(mrfa3_res), .D_pc8(D_pc8), 
-    .D_tag(),
+    .D_promise(D_promise),
     .E_IR(E_IR), .E_E32(E_E32), .E_RD1(E_RD1), .E_RD2(E_RD2), 
-    .E_A3(E_A3), .E_pc8(E_pc8), .E_tag(E_tag)
+    .E_A3(E_A3), .E_pc8(E_pc8), .E_promise(E_promise)
 );
 
 // split IR
@@ -121,6 +200,11 @@ assign E_imm26 = E_IR[0+:26];
 
 // data @E
 wire [31:0] AO;
+wire [31:0] fwE_RD1, fwE_RD2;
+assign fwE_RD1 = 
+    update(update({E_RD1, E_rs}, W_promise), M_promise) >> 5;
+assign fwE_RD2 = 
+    update(update({E_RD2, E_rt}, W_promise), M_promise) >> 5;
 
 // controls @E
 wire [4:0] ALU_Mod;
@@ -131,12 +215,12 @@ wire [31:0] malua_res, malub_res;
 assign malua_res = (
     MALUA == 1 ?
         {{27{1'b0}}, E_shamt} :
-        E_RD1
+        fwE_RD1
 );
 assign malub_res = (
     MALUB == 1 ?
         E_E32 :
-        E_RD2
+        fwE_RD2
 );
 
 ECtrl ECtrl(.IR(E_IR), .ALU_Mod(ALU_Mod), .MALUA(MALUA), .MALUB(MALUB));
@@ -153,12 +237,12 @@ ALU ALU(
 
 // pipeline
 wire [31:0] M_IR, M_RD2, M_AO, M_A3, M_pc8;
-wire [41:0] M_tag;
+wire [`PRMS_LEN - 1:0] M_promise;
 EMreg EMreg(
     .clk(clk), .reset(reset), .en(EM_en), .clr(EM_clr),
-    .E_IR(E_IR), .E_RD2(E_RD2), .E_AO(AO), .E_A3(E_A3), .E_pc8(E_pc8),
-    .E_tag(),
-    .M_IR(M_IR), .M_RD2(M_RD2), .M_AO(M_AO), .M_A3(M_A3), .M_pc8(M_pc8), .M_tag(M_tag)
+    .E_IR(E_IR), .E_RD2(fwE_RD2), .E_AO(AO), .E_A3(E_A3), .E_pc8(E_pc8),
+    .E_promise(E_promise),
+    .M_IR(M_IR), .M_RD2(M_RD2), .M_AO(M_AO), .M_A3(M_A3), .M_pc8(M_pc8), .M_promise(M_promise)
 );
 
 // split IR
@@ -178,11 +262,14 @@ MCtrl MCtrl(.IR(M_IR), .DM_WE(DM_WE), .DM_Mod(DM_Mod), .DM_sign(DM_sign));
 
 // data @M
 wire [31:0] DM_DR;
+wire [31:0] fwM_RD2;
+assign fwM_RD2 =
+    update({M_RD2, M_rt}, W_promise) >> 5;
 
 // modules @M
 DM DM(
     .clk(clk), .reset(reset), .this_PC(M_pc8 - 32'd8),
-    .Addr(M_AO), .WD(M_RD2), 
+    .Addr(M_AO), .WD(fwM_RD2), 
     .WE(DM_WE), .Mod(DM_Mod), .sign(DM_sign), 
     .RD(DM_DR)
 );
@@ -191,12 +278,12 @@ DM DM(
 
 // pipeline
 wire [31:0] W_IR, W_AO, W_A3, W_DR, W_pc8;
-wire [41:0] W_tag;
+wire [`PRMS_LEN - 1:0] W_promise;
 MWreg MWreg(
     .clk(clk), .reset(reset), .en(MW_en), .clr(MW_clr),
     .M_IR(M_IR), .M_AO(M_AO), .M_A3(M_A3), .M_DR(DM_DR), .M_pc8(M_pc8),
-    .M_tag(),
-    .W_IR(W_IR), .W_AO(W_AO), .W_A3(W_A3), .W_DR(W_DR), .W_pc8(W_pc8), .W_tag(W_tag)
+    .M_promise(M_promise),
+    .W_IR(W_IR), .W_AO(W_AO), .W_A3(W_A3), .W_DR(W_DR), .W_pc8(W_pc8), .W_promise(W_promise)
 );
 
 // controls @W

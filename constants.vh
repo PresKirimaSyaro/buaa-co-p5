@@ -1,6 +1,9 @@
 `ifndef constants_vh
 `define constants_vh
 
+// DATA promise
+`define PRMS_LEN 42
+
 // ALU_MOD
 `define alu_add 5'd0
 `define alu_sub 5'd1
