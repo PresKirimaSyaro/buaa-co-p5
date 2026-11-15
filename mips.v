@@ -12,7 +12,7 @@ module mips (
 // issue the promise
 function [`PRMS_LEN - 1:0] issue_promise(input [31:0] IR);
 // promise: 
-//      target(5) || lag(5) || val(32)
+//      0... || lag(5) || target(32) || val(32)
 reg [5:0] opcode, funct;
 reg [4:0] rs, rt, rd, shamt;
 reg [15:0] imm16;
@@ -102,6 +102,7 @@ wire MW_en, MW_clr;
 
 wire PC_en;
 wire stall;
+wire slot_clr;
 
 // datas @F
 wire [31:0] pc, pc4, pc8, ins;
@@ -186,7 +187,7 @@ assign {
     PC_en
 } = {
     ~stall, 1'b1, 1'b1, 1'b1,
-    1'b0, stall, 1'b0, 1'b0,
+    ~stall & slot_clr, stall, 1'b0, 1'b0,
     ~stall
 };
 
@@ -226,7 +227,8 @@ assign fwD_RD2 =
 
 DCtrl DCtrl(
     .IR(D_IR), .zero(fwD_RD1 == fwD_RD2),
-    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MPC(MPC)
+    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MPC(MPC),
+    .slot_clr(slot_clr)
 );
 
 // modules @D

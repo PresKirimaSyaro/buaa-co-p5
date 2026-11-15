@@ -7,7 +7,8 @@ module DCtrl (
 
     output          EXT_sign,
     output [1:0]    NPC_sel,
-    output [1:0]    MPC
+    output [1:0]    MPC,
+    output          slot_clr
 );
 
 `DECODE_INSTRUCTIONS(IR)
@@ -22,4 +23,5 @@ assign MPC = (
     |{ins_jal, ins_beq & zero} ? 1:
     0
 );
+assign slot_clr = 1'b0;
 endmodule
