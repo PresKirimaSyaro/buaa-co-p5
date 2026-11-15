@@ -42,7 +42,7 @@ always @(posedge clk) begin
             E_RD2 <= D_RD2;
             E_pc8 <= D_pc8;
             E_promise <= (
-                |{ins_jal} ? 
+                |{ins_jal, ins_jalr} ? 
                     {5'd0, target32, D_pc8} :
                     {|lag5 ? lag5-5'd1: lag5, target32, val32}
             );

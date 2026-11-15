@@ -14,7 +14,7 @@ always @(*) begin
 		`alu_sub: 	C = A - B;
 		`alu_or:	C = A | B;
 		`alu_lui:	C = {B[15:0], {16{1'b0}}};
-		`alu_sll:	C = B << A;
+		`alu_sll:	C = B << A[0+:5];
 		default:
 			C = 32'd0;
 	endcase

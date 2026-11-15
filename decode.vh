@@ -8,6 +8,8 @@
                                                                     \
     wire ins_add, ins_sub, ins_ori, ins_lw, ins_sw;                 \
     wire ins_beq, ins_lui, ins_jal, ins_jr, ins_sll;                \
+    wire ins_or, ins_addi, ins_bne, ins_j, ins_jalr;                \
+    wire ins_sllv;  \
                                                                     \
     assign ins_add = (~|opcode) && (funct == `funct_add);           \
     assign ins_sub = (~|opcode) && (funct == `funct_sub);           \
@@ -18,7 +20,13 @@
     assign ins_lui = opcode == `opcode_lui;                         \
     assign ins_jal = opcode == `opcode_jal;                         \
     assign ins_jr  = (~|opcode) && (funct == `funct_jr);            \
-    assign ins_sll = (~|opcode) && (funct == `funct_sll);
+    assign ins_sll = (~|opcode) && (funct == `funct_sll);           \
+    assign ins_or  = (~|opcode) && (funct == `funct_or);            \
+    assign ins_addi = opcode == `opcode_addi;                       \
+    assign ins_bne  = opcode == `opcode_bne;                        \
+    assign ins_j    = opcode == `opcode_j;                          \
+    assign ins_jalr = (~|opcode) && (funct == `funct_jalr);         \
+    assign ins_sllv = (~|opcode) && (funct == `funct_sllv);
 
 `define DECODE_PROMISE(PRMS)            \
     wire [4:0] lag5;           \

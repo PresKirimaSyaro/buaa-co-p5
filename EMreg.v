@@ -38,7 +38,7 @@ always @(posedge clk) begin
             M_AO <= E_AO;
             M_pc8 <= E_pc8;
             M_promise <= (
-                |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll} ?
+                |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll, ins_or, ins_addi, ins_sllv} ?
                     {5'd0, target32, E_AO} :
                     {|lag5 ? lag5-5'd1 : lag5, target32, val32}                
             );

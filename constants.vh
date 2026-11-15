@@ -26,6 +26,9 @@
 `define funct_sub	6'b10_0010
 `define funct_jr	6'b00_1000
 `define funct_sll	6'b00_0000
+`define funct_or    6'b10_0101
+`define funct_jalr  6'b00_1001
+`define funct_sllv  6'b00_0100
 
 `define opcode_ori	6'b00_1101
 `define opcode_lw	6'b10_0011
@@ -33,5 +36,8 @@
 `define opcode_beq	6'b00_0100
 `define opcode_lui	6'b00_1111
 `define opcode_jal	6'b00_0011
+`define opcode_addi 6'b00_1000
+`define opcode_bne  6'b00_0101
+`define opcode_j    6'b00_0010
 
 `endif

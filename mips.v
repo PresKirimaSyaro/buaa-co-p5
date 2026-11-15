@@ -17,7 +17,9 @@ reg [5:0] opcode, funct;
 reg [4:0] rs, rt, rd, shamt;
 reg [15:0] imm16;
 reg [25:0] imm26;
-reg ins_add, ins_sub, ins_ori, ins_lw, ins_sw, ins_beq, ins_lui, ins_jal, ins_jr, ins_sll;
+reg ins_add, ins_sub, ins_ori, ins_lw, ins_sw;
+reg ins_lui, ins_jal, ins_jr, ins_sll, ins_or;
+reg ins_addi, ins_jalr, ins_sllv;
 reg [4:0] lag;
 reg [31:0] target;
 begin
@@ -30,16 +32,19 @@ begin
     ins_ori = opcode == `opcode_ori;
     ins_lw	= opcode == `opcode_lw;
     ins_sw	= opcode == `opcode_sw;
-    ins_beq	= opcode == `opcode_beq;
     ins_lui	= opcode == `opcode_lui;
     ins_jal	= opcode == `opcode_jal;
     ins_jr	= (~|opcode) && funct == `funct_jr;
     ins_sll	= (~|opcode) && funct == `funct_sll;
+    ins_or  = (~|opcode) && funct == `funct_or;
+    ins_addi    = opcode == `opcode_addi;
+    ins_jalr    = (~|opcode) && funct == `funct_jalr;
+    ins_sllv    = (~|opcode) && funct == `funct_sllv;
 
     target = (
-        |{ins_add, ins_sub, ins_sll}    ? 
+        |{ins_add, ins_sub, ins_sll, ins_or, ins_jalr, ins_sllv}    ? 
             32'b1 << rd :
-        |{ins_ori, ins_lw, ins_lui}     ? 
+        |{ins_ori, ins_lw, ins_lui, ins_addi}   ? 
             32'b1 << rt :
         |{ins_jal}  ? 
             32'b1 << 5'd31 :
@@ -47,9 +52,9 @@ begin
             32'd0 // regard as not writing
     );
     lag = (
-        |{ins_jal}  ? 
+        |{ins_jal, ins_jalr}  ? 
             5'd1 :
-        |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll} ? 
+        |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll, ins_or, ins_addi, ins_sllv} ? 
             5'd2 :
         |{ins_lw} ?
             5'd3 :
@@ -126,7 +131,7 @@ wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
 wire [31:0] fwD_RD1, fwD_RD2;
 
 // controls @D
-wire EXT_sign;
+wire EXT_sign, zero;
 wire [1:0] NPC_sel;
 
 // pipeline @E
@@ -226,9 +231,9 @@ assign fwD_RD2 =
     update(update(update({RF_RD2, D_rt}, W_promise), M_promise), E_promise) >> 5;
 
 DCtrl DCtrl(
-    .IR(D_IR), .zero(fwD_RD1 == fwD_RD2),
+    .IR(D_IR), .RD1(fwD_RD1), .RD2(fwD_RD2),
     .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MPC(MPC),
-    .slot_clr(slot_clr)
+    .slot_clr(slot_clr), .zero(zero)
 );
 
 // modules @D

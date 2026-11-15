@@ -50,6 +50,11 @@ assign stall = (
     ins_beq     ? check(rs, 0, promises) | check(rt, 0, promises) :
     ins_jr      ? check(rs, 0, promises) :
     ins_sll     ? check(rt, 1, promises) :
+    ins_or      ? check(rs, 1, promises) | check(rt, 1, promises) :
+    ins_addi    ? check(rs, 1, promises) :
+    ins_bne     ? check(rs, 0, promises) | check(rt, 0, promises) :
+    ins_jalr    ? check(rs, 0, promises) :
+    ins_sllv    ? check(rs, 1, promises) | check(rt, 1, promises) :
     0
 );
 
