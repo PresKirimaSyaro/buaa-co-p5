@@ -5,9 +5,10 @@ module DCtrl (
     input [31:0]    IR,
     input [31:0]    RD1,
     input [31:0]    RD2,
+    input [31:0]    D_pc4,
 
     output          EXT_sign,
-    output [1:0]    NPC_sel,
+    output [31:0]   D_npc,
     output [1:0]    MPC,
     output          slot_clr,
     output          zero
@@ -15,15 +16,24 @@ module DCtrl (
 
 `DECODE_INSTRUCTIONS(IR)
 
+wire [25:0] imm26;
+wire [15:0] imm16;
+assign imm16 = IR[0+:16];
+assign imm26 = IR[0+:26];
+
 assign EXT_sign = |{ins_lw, ins_sw, ins_addi};
-assign NPC_sel = (
-    |{ins_beq, ins_bne} ? `npc_imm16 :
-    `npc_imm26
-);
 assign MPC = (
-    |{ins_jr, ins_jalr} ? 2:  // use RF/RD1
-    |{ins_jal, ins_beq & zero, ins_bne & zero, ins_j} ? 1: // use NPC/NPC
-    0   // use pc4
+    |{ins_jr, ins_jalr, ins_jal, ins_beq & zero, ins_bne & zero, ins_j} ? 1:
+    0
+);
+assign D_npc = (
+    |{ins_j, ins_jal} ? {
+        D_pc4[31-:4],
+        imm26,
+        2'b00
+    } :
+    |{ins_jr, ins_jalr} ? RD1 :
+    D_pc4 + {{14{imm16[15]}}, imm16, 2'b00}
 );
 assign slot_clr = 1'b0;
 assign zero = (

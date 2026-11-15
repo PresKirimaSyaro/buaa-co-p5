@@ -127,12 +127,11 @@ wire [15:0] D_imm16;
 wire [25:0] D_imm26;
 
 // data @D
-wire [31:0] RF_RD1, RF_RD2, EXT_E32, NPC_NPC;
+wire [31:0] RF_RD1, RF_RD2, EXT_E32, D_npc;
 wire [31:0] fwD_RD1, fwD_RD2;
 
 // controls @D
 wire EXT_sign, zero;
-wire [1:0] NPC_sel;
 
 // pipeline @E
 wire [31:0] E_IR, E_E32, E_RD1, E_RD2, E_pc8;
@@ -200,11 +199,8 @@ assign pc4 = pc + 32'd4;
 assign pc8 = pc + 32'd8;
 
 assign mpc_res = (
-    MPC == 2 ? 
-        fwD_RD1 :
-    MPC == 1 ? 
-        NPC_NPC :
-        pc4
+    MPC == 1 ? D_npc :
+    pc4
 );
 
 // modules @F
@@ -231,8 +227,8 @@ assign fwD_RD2 =
     update(update(update({RF_RD2, D_rt}, W_promise), M_promise), E_promise) >> 5;
 
 DCtrl DCtrl(
-    .IR(D_IR), .RD1(fwD_RD1), .RD2(fwD_RD2),
-    .EXT_sign(EXT_sign), .NPC_sel(NPC_sel), .MPC(MPC),
+    .IR(D_IR), .RD1(fwD_RD1), .RD2(fwD_RD2), .D_pc4(D_pc4),
+    .EXT_sign(EXT_sign), .MPC(MPC), .D_npc(D_npc),
     .slot_clr(slot_clr), .zero(zero)
 );
 
@@ -249,11 +245,6 @@ RF RF(
 );
 
 EXT EXT(.imm16(D_imm16), .sign(EXT_sign), .E32(EXT_E32));
-NPC NPC(
-    .pc4(D_pc4), .imm16(D_imm16), .imm26(D_imm26),
-    .NPC_sel(NPC_sel),
-    .npc(NPC_NPC)
-);
 
 // ==================== E LEVEL ====================
 
