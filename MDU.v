@@ -8,6 +8,7 @@ module MDU (
     input [31:0]    E_IR,
     input [31:0]    A,
     input [31:0]    B,
+	input 			reqs,
 
     output reg [31:0]   LO,
     output reg [31:0]   HI,
@@ -30,7 +31,10 @@ assign sign_remainder   = $signed(A) % $signed(B);
 
 // next state logic:
 assign next_state = (
-    |state  ? state - 32'd1 : 
+    |state  ? 
+		state - 32'd1 : 
+	reqs	?
+		32'd0 :
     ~start  ? 32'd0 : (
         |{ins_mult, ins_multu}  ? 32'd5 :
         |{ins_div, ins_divu}    ? 32'd10:
@@ -69,7 +73,7 @@ always @(posedge clk) begin
             end
         end
         else begin
-            if (state == 32'd0) begin
+            if (state == 32'd0 && ~reqs) begin
                 if (ins_mtlo) LO <= A;
                 if (ins_mthi) HI <= A;
             end

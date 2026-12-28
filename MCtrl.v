@@ -5,14 +5,18 @@ module MCtrl (
     input [31:0]    IR,
     input [31:0]    M_RD2,
     input [31:0]    M_AO,
-    input [31:0]    M_V29,
     input [31:0]    M_pc8,
     input [31:0]    m_data_rdata,
+	input			reset,
+
+	input			req_int,
 
     output [31:0]   DM_DR,
     output [31:0]   m_data_addr,
     output [31:0]   m_data_wdata,
-    output [3:0]    m_data_byteen
+    output [3:0]    m_data_byteen,
+	output [1:0]	m_data_readsize,
+	output			mal_aligned
 );
 
 `DECODE_INSTRUCTIONS(IR)
@@ -48,11 +52,7 @@ assign DM_DR = (
     ins_lbu ? ext8(m_data_rdata[byte_st+: 8], 0) :
     32'b0
 );
-assign m_data_addr  = (
-    ins_jap ? 
-        M_V29 :
-        M_AO
-);
+assign m_data_addr  = M_AO;
 assign m_data_wdata = (
     ins_sw  ? 
         M_RD2 :
@@ -60,23 +60,39 @@ assign m_data_wdata = (
         {2{M_RD2[0+: 16]}} :
     ins_sb  ?
         {4{M_RD2[0+: 8]}} :
-    ins_jap ?
-        M_pc8 :
     // default:
         M_RD2
 );
 assign m_data_byteen = (
+	reset		?
+		4'b0000 :
+	req_int		?
+		4'b0000 :
+	mal_aligned ?
+		4'b0000 :
     ins_sw  ?
         4'b1111 :
     ins_sh  ?
         4'b0011 << {ba[1], 1'b0}:
     ins_sb  ?
         4'b0001 << ba   :
-    ins_jap ?
-        4'b1111 :
     // default:
         4'b0000
 );
+assign mal_aligned = (
+	|{ins_lw, ins_sw} ?
+		ba != 2'b00 :
+	|{ins_lh, ins_lhu, ins_sh} ?
+		ba[0] != 1'b0 :
+	// default:
+		1'b0
+);
 
+assign m_data_readsize = (
+	ins_lw 				? 2'b11 :
+	|{ins_lh, ins_lhu}	? 2'b10 :
+	|{ins_lb, ins_lbu}	? 2'b01 :
+	2'b00
+);
 
 endmodule

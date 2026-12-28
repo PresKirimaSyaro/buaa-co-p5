@@ -3,9 +3,11 @@
 
 module STALL (
     input [31:0] IR,
-    input [`PRMS_LEN - 1:0] E_promise,
-    input [`PRMS_LEN - 1:0] M_promise,
-    input [`PRMS_LEN - 1:0] W_promise,
+    input [`PRMS_LEN - 1:0] E_reg_promise,
+    input [`PRMS_LEN - 1:0] M_reg_promise,
+    input [`PRMS_LEN - 1:0] W_reg_promise,
+    input [`PRMS_LEN - 1:0] E_cp0_promise,
+    input [`PRMS_LEN - 1:0] M_cp0_promise,
     input start,
     input buzy,
 
@@ -37,29 +39,27 @@ endfunction
 
 `DECODE_INSTRUCTIONS(IR)
 
-wire [4:0] rs, rt, rd;
-assign {rs, rt, rd} = IR[11+:15];
-
-wire [3*`PRMS_LEN - 1: 0] promises;
-assign promises = {E_promise, M_promise, W_promise};
+wire [3*`PRMS_LEN - 1:0] reg_promises = {E_reg_promise, M_reg_promise, W_reg_promise};
+wire [3*`PRMS_LEN - 1:0] cp0_promises = {E_cp0_promise, M_cp0_promise, `PRMS_LEN'd0};
 
 assign stall = (
-    cla_rcal    ? check(rs, 1, promises) | check(rt, 1, promises) :
-    cla_ical    ? check(rs, 1, promises) :
-    cla_load    ? check(rs, 1, promises) :
-    cla_save    ? check(rs, 1, promises) | check(rt, 2, promises) :
-    cla_mudv    ? check(rs, 1, promises) | check(rt, 1, promises) | start | buzy :
+    cla_rcal    ? check(rs, 1, reg_promises) | check(rt, 1, reg_promises) :
+    cla_ical    ? check(rs, 1, reg_promises) :
+    cla_load    ? check(rs, 1, reg_promises) :
+    cla_save    ? check(rs, 1, reg_promises) | check(rt, 2, reg_promises) :
+    cla_mudv    ? check(rs, 1, reg_promises) | check(rt, 1, reg_promises) | start | buzy :
     
-    ins_beq     ? check(rs, 0, promises) | check(rt, 0, promises) :
-    ins_bne     ? check(rs, 0, promises) | check(rt, 0, promises) :
-    ins_jr      ? check(rs, 0, promises) :
-    ins_sll     ? check(rt, 1, promises) :
-    ins_jalr    ? check(rs, 0, promises) :
-
-    ins_jap     ? check(29, 2, promises) :
+    ins_beq     ? check(rs, 0, reg_promises) | check(rt, 0, reg_promises) :
+    ins_bne     ? check(rs, 0, reg_promises) | check(rt, 0, reg_promises) :
+    ins_jr      ? check(rs, 0, reg_promises) :
+    ins_sll     ? check(rt, 1, reg_promises) :
+    ins_jalr    ? check(rs, 0, reg_promises) :
+    ins_mtc0    ? check(rt, 0, reg_promises) :
+    ins_eret    ? check(5'd14, 0, cp0_promises) :
+	ins_teq		? check(rs, 1, reg_promises) | check(rt, 1, reg_promises) :
 
     |{ins_mflo, ins_mfhi}   ? start | buzy  :
-    |{ins_mtlo, ins_mthi}   ? check(rs, 1, promises) | start | buzy :
+    |{ins_mtlo, ins_mthi}   ? check(rs, 1, reg_promises) | start | buzy :
     0
 );
 

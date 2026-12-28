@@ -9,12 +9,11 @@ module RF (
     input           WE,
     output [31:0]   RD1,
     output [31:0]   RD2,
-    output [31:0]   V29,
 
     input   clk,
     input   reset,
 
-	input [31:0]	this_PC
+	input [31:0]	this_pc
 );
 
 reg [31:0] r[0:31];
@@ -34,5 +33,4 @@ end
 
 assign RD1 = r[A1];
 assign RD2 = r[A2];
-assign V29 = r[5'd29];
 endmodule

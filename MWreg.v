@@ -11,18 +11,18 @@ module MWreg (
     input [31:0]    M_AO,
     input [31:0]    M_DR,
     input [31:0]    M_pc8,
-    input [31:0]    M_V29,
-    input [`PRMS_LEN - 1:0]    M_promise,
+	input [31:0]	M_RE,
+    input [`PRMS_LEN - 1:0]    M_reg_promise,
 
     output reg [31:0]    W_IR,
     output reg [31:0]    W_AO,
     output reg [31:0]    W_DR,
     output reg [31:0]    W_pc8,
-    output reg [`PRMS_LEN - 1:0]    W_promise
+    output reg [`PRMS_LEN - 1:0]    W_reg_promise
 );
 
 `DECODE_INSTRUCTIONS(M_IR)
-`DECODE_PROMISE(M_promise)
+`DECODE_PROMISE(M_reg_promise, lag5, target32, val32)
 
 always @(posedge clk) begin
     if (reset | clr) begin
@@ -30,7 +30,7 @@ always @(posedge clk) begin
         W_AO <= 32'h0000_0000;
         W_DR <= 32'h0000_0000;
         W_pc8 <= 32'h0000_0000;
-        W_promise <= `PRMS_LEN'd0;
+        W_reg_promise <= `PRMS_LEN'd0;
     end
     else begin
         if (en) begin
@@ -38,13 +38,13 @@ always @(posedge clk) begin
             W_AO <= M_AO;
             W_DR <= M_DR;
             W_pc8 <= M_pc8;
-            W_promise <= (
-                |{cla_load} ? 
-                    {5'd0, target32, M_DR} :
-                ins_jap ?
-                    {5'd0, target32, M_V29 - 32'd4} :
-                    {|lag5 ? lag5-5'd1: lag5, target32, val32}
-            );
+            W_reg_promise <= (
+				|{cla_load} ?
+					{5'd0, target32, M_DR} :
+				|{ins_mfc0} ?
+					{5'd0, target32, M_RE} :
+					{|lag5 ? lag5-5'd1: lag5, target32, val32}
+			);
         end
     end
 end

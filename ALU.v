@@ -2,11 +2,14 @@
 `include "decode.vh"
 
 module ALU (
-	input [31:0]	A,
-	input [31:0]	B,
-	input [4:0]		Mod,
-	output reg [31:0]	C
+	input [31:0]		A,
+	input [31:0]		B,
+	input [4:0]			Mod,
+	output reg [31:0]	C,
+	output reg			overflow
 );
+
+reg [32:0] res33;
 
 always @(*) begin
 	case (Mod) 
@@ -20,6 +23,21 @@ always @(*) begin
         `alu_sltu:  C = (A < B);
 		default:
 			C = 32'd0;
+	endcase
+
+	case (Mod)
+		`alu_add: begin
+			res33 = {A[31], A} + {B[31], B};
+			overflow = res33[32] ^ res33[31];
+		end
+		`alu_sub: begin
+			res33 = {A[31], A} - {B[31], B};
+			overflow = res33[32] ^ res33[31];
+		end
+		default: begin
+			res33 = 33'd0;
+			overflow = 1'b0;
+		end
 	endcase
 end
 
