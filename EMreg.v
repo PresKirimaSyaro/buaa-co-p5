@@ -11,12 +11,16 @@ module EMreg (
     input [31:0]    E_RD2,
     input [31:0]    E_AO,
     input [31:0]    E_pc8,
+    input [31:0]    E_LO,
+    input [31:0]    E_HI,
+    input [31:0]    E_V29,
     input [`PRMS_LEN - 1:0]    E_promise,
 
     output reg [31:0]    M_IR,
     output reg [31:0]    M_RD2,
     output reg [31:0]    M_AO,
     output reg [31:0]    M_pc8,
+    output reg [31:0]   M_V29,
     output reg [`PRMS_LEN - 1:0]    M_promise
 );
 
@@ -29,6 +33,7 @@ always @(posedge clk) begin
         M_RD2 <= 32'h0000_0000;
         M_AO <= 32'h0000_0000;
         M_pc8 <= 32'h0000_0000;
+        M_V29 <= 32'h0000_0000;
         M_promise <= `PRMS_LEN'd0;
     end
     else begin
@@ -37,9 +42,14 @@ always @(posedge clk) begin
             M_RD2 <= E_RD2;
             M_AO <= E_AO;
             M_pc8 <= E_pc8;
+            M_V29 <= E_V29;
             M_promise <= (
-                |{ins_add, ins_sub, ins_ori, ins_lui, ins_sll, ins_or, ins_addi, ins_sllv} ?
-                    {5'd0, target32, E_AO} :
+                |{cla_rcal, cla_ical, ins_lui, ins_sll} ?
+                    {5'd0, target32, E_AO}  :
+                ins_mflo    ?
+                    {5'd0, target32, E_LO}    :
+                ins_mfhi    ?
+                    {5'd0, target32, E_HI}    :
                     {|lag5 ? lag5-5'd1 : lag5, target32, val32}                
             );
         end

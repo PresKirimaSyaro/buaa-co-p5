@@ -12,6 +12,7 @@ module DEreg (
     input [31:0]    D_RD1,
     input [31:0]    D_RD2,
     input [31:0]    D_pc8,
+    input [31:0]    D_V29,
     input [`PRMS_LEN - 1:0]    D_promise,
 
     output reg [31:0]    E_IR,
@@ -19,6 +20,7 @@ module DEreg (
     output reg [31:0]    E_RD1,
     output reg [31:0]    E_RD2,
     output reg [31:0]    E_pc8,
+    output reg [31:0]   E_V29,
     output reg [`PRMS_LEN - 1:0]    E_promise
 );
 
@@ -32,6 +34,7 @@ always @(posedge clk) begin
         E_RD1 <= 32'h0000_0000;
         E_RD2 <= 32'h0000_0000;
         E_pc8 <= 32'h0000_0000;
+        E_V29 <= 32'h0000_0000;
         E_promise <= `PRMS_LEN'd0;
     end
     else begin
@@ -41,6 +44,7 @@ always @(posedge clk) begin
             E_RD1 <= D_RD1;
             E_RD2 <= D_RD2;
             E_pc8 <= D_pc8;
+            E_V29 <= D_V29;
             E_promise <= (
                 |{ins_jal, ins_jalr} ? 
                     {5'd0, target32, D_pc8} :

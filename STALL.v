@@ -6,6 +6,8 @@ module STALL (
     input [`PRMS_LEN - 1:0] E_promise,
     input [`PRMS_LEN - 1:0] M_promise,
     input [`PRMS_LEN - 1:0] W_promise,
+    input start,
+    input buzy,
 
     output stall
 );
@@ -42,19 +44,22 @@ wire [3*`PRMS_LEN - 1: 0] promises;
 assign promises = {E_promise, M_promise, W_promise};
 
 assign stall = (
-    ins_add     ? check(rs, 1, promises) | check(rt, 1, promises) :
-    ins_sub     ? check(rs, 1, promises) | check(rt, 1, promises) :
-    ins_ori     ? check(rs, 1, promises) :
-    ins_lw      ? check(rs, 1, promises) :
-    ins_sw      ? check(rs, 1, promises) | check(rt, 2, promises) :
+    cla_rcal    ? check(rs, 1, promises) | check(rt, 1, promises) :
+    cla_ical    ? check(rs, 1, promises) :
+    cla_load    ? check(rs, 1, promises) :
+    cla_save    ? check(rs, 1, promises) | check(rt, 2, promises) :
+    cla_mudv    ? check(rs, 1, promises) | check(rt, 1, promises) | start | buzy :
+    
     ins_beq     ? check(rs, 0, promises) | check(rt, 0, promises) :
+    ins_bne     ? check(rs, 0, promises) | check(rt, 0, promises) :
     ins_jr      ? check(rs, 0, promises) :
     ins_sll     ? check(rt, 1, promises) :
-    ins_or      ? check(rs, 1, promises) | check(rt, 1, promises) :
-    ins_addi    ? check(rs, 1, promises) :
-    ins_bne     ? check(rs, 0, promises) | check(rt, 0, promises) :
     ins_jalr    ? check(rs, 0, promises) :
-    ins_sllv    ? check(rs, 1, promises) | check(rt, 1, promises) :
+
+    ins_jap     ? check(29, 2, promises) :
+
+    |{ins_mflo, ins_mfhi}   ? start | buzy  :
+    |{ins_mtlo, ins_mthi}   ? check(rs, 1, promises) | start | buzy :
     0
 );
 

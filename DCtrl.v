@@ -21,13 +21,13 @@ wire [15:0] imm16;
 assign imm16 = IR[0+:16];
 assign imm26 = IR[0+:26];
 
-assign EXT_sign = |{ins_lw, ins_sw, ins_addi};
+assign EXT_sign = |{cla_load, cla_save, ins_addi};
 assign MPC = (
-    |{ins_jr, ins_jalr, ins_jal, ins_beq & zero, ins_bne & zero, ins_j} ? 1:
+    |{ins_jr, ins_jalr, ins_jal, ins_j, ins_beq & zero, ins_bne & zero, ins_jap} ? 1:
     0
 );
 assign D_npc = (
-    |{ins_j, ins_jal} ? {
+    |{ins_j, ins_jal, ins_jap} ? {
         D_pc4[31-:4],
         imm26,
         2'b00

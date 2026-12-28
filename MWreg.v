@@ -11,6 +11,7 @@ module MWreg (
     input [31:0]    M_AO,
     input [31:0]    M_DR,
     input [31:0]    M_pc8,
+    input [31:0]    M_V29,
     input [`PRMS_LEN - 1:0]    M_promise,
 
     output reg [31:0]    W_IR,
@@ -38,8 +39,10 @@ always @(posedge clk) begin
             W_DR <= M_DR;
             W_pc8 <= M_pc8;
             W_promise <= (
-                |{ins_lw} ? 
+                |{cla_load} ? 
                     {5'd0, target32, M_DR} :
+                ins_jap ?
+                    {5'd0, target32, M_V29 - 32'd4} :
                     {|lag5 ? lag5-5'd1: lag5, target32, val32}
             );
         end
